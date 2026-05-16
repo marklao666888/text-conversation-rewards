@@ -13,7 +13,7 @@ import hiddenCommentPurged from "./__mocks__/results/hidden-comment-purged.json"
 import cfg from "./__mocks__/results/valid-configuration.json";
 import { Octokit } from "@octokit/rest";
 import { UserExtractorModule } from "../src/parser/user-extractor-module";
-import { DataPurgeModule } from "../src/parser/data-purge-module";
+import { cleanCommentBody, DataPurgeModule } from "../src/parser/data-purge-module";
 import { IssueActivity } from "../src/issue-activity";
 
 const issueUrl = "https://github.com/Meniole/conversation-rewards/issues/13";
@@ -121,5 +121,11 @@ describe("Purging tests", () => {
     await processor.run(activity);
     const result = JSON.parse(processor.dump());
     expect(result).toEqual(hiddenCommentPurged);
+  });
+
+  it("Should remove slash command payloads", () => {
+    expect(cleanCommentBody("/ask\nshould this count as a reward?")).toHaveLength(0);
+    expect(cleanCommentBody("Useful context\n\n/ask\nshould this count as a reward?")).toBe("Useful context");
+    expect(cleanCommentBody("Useful context\n\n/start")).toBe("Useful context");
   });
 });

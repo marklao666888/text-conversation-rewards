@@ -9,6 +9,30 @@ import { Result, GithubCommentScore as ResultComment } from "../types/results";
 
 type CommentType = Awaited<ReturnType<IssueActivity["getAllComments"]>>[0];
 
+export function cleanCommentBody(body: string | null | undefined): string {
+  if (body === null || body === undefined) {
+    return String();
+  }
+  const urlRegex = /(?<!]\(|["'=])(https?:\/\/[^\s<>"'\]]+)(?!\)|["'])/gi;
+  return (
+    // eslint-disable-next-line sonarjs/null-dereference -- The guard above narrows body to a string.
+    body
+      // Remove quoted text
+      .replace(/^>.*$/gm, "")
+      // Remove slash commands and their multi-line payloads.
+      .replace(/(^|\r?\n)\s*\/\S[\s\S]*$/g, "$1")
+      // Remove HTML comments
+      .replace(/<!--[\s\S]*?-->/g, "")
+      // Remove the footnotes
+      .replace(/^###### .*?\[\^\d+\^][\s\S]*$/gm, "")
+      .replace(/^\[\^[\w-]+\^?]:.*$/gm, "")
+      .replace(/\[\^[\w-]+\^?]/g, "")
+      // Make sure links are all in the MD link format, except the ones contained in HTML elements
+      .replaceAll(urlRegex, "[$1]($1)")
+      .trim()
+  );
+}
+
 /**
  * Removes the data in the comments that we do not want to be processed.
  */
@@ -33,7 +57,8 @@ export class DataPurgeModule extends BaseModule {
       this._configuration?.skipCommentsWhileAssigned &&
       this._configuration.skipCommentsWhileAssigned !== "none" &&
       comment.user?.login &&
-      !(comment.commentType & CommentAssociation.SPECIFICATION) &&
+      // eslint-disable-next-line sonarjs/bitwise-operators -- commentType is a bitmask.
+      (comment.commentType & CommentAssociation.SPECIFICATION) === 0 &&
       isCommentDuringAssignment(
         comment,
         this._assignmentPeriods[comment.user?.login],
@@ -50,27 +75,11 @@ export class DataPurgeModule extends BaseModule {
   }
 
   private _cleanCommentBody(body: string): string {
-    const urlRegex = /(?<!]\(|["'=])(https?:\/\/[^\s<>"'\]]+)(?!\)|["'])/gi;
-    return (
-      body
-        // Remove quoted text
-        .replace(/^>.*$/gm, "")
-        // Remove commands such as /start
-        .replace(/^\/.+/g, "")
-        // Remove HTML comments
-        .replace(/<!--[\s\S]*?-->/g, "")
-        // Remove the footnotes
-        .replace(/^###### .*?\[\^\d+\^][\s\S]*$/gm, "")
-        .replace(/^\[\^[\w-]+\^?]:.*$/gm, "")
-        .replace(/\[\^[\w-]+\^?]/g, "")
-        // Make sure links are all in the MD link format, except the ones contained in HTML elements
-        .replaceAll(urlRegex, "[$1]($1)")
-        .trim()
-    );
+    return cleanCommentBody(body);
   }
 
   private _createResultComment(comment: CommentType, newContent: string): ResultComment | null {
-    if (!newContent.length) {
+    if (!newContent?.length) {
       return null;
     }
     const reviewComment = comment as GitHubPullRequestReviewComment;
