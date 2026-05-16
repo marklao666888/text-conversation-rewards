@@ -54,7 +54,9 @@ describe("GithubCommentModule token symbol errors", () => {
     });
 
     await expect(
-      (githubCommentModule as unknown as { _getTokenDisplayForUser(username: string): Promise<unknown> })._getTokenDisplayForUser("0x4007")
+      (
+        githubCommentModule as unknown as { _getTokenDisplayForUser(username: string): Promise<unknown> }
+      )._getTokenDisplayForUser("0x4007")
     ).rejects.toThrow("does not appear to exist on network ID 100");
 
     expect(logger.error).toHaveBeenCalledWith(
